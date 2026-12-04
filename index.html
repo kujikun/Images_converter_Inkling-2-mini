@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Convert — 画像変換アプリ</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#182033; --panel2:#1f2a3f; --line:#2c3a55;
+    --text:#e8edf5; --muted:#93a3bb; --accent:#3d8bfd; --accent2:#22c1a3;
+    --danger:#f0564a; --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;
+    font-size:14px; line-height:1.45;
+  }
+  header{
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:20;
+  }
+  h1{font-size:17px; margin:0; display:flex; align-items:center; gap:8px}
+  h1 .emoji{font-size:20px}
+  header .lang-wrap{margin-left:auto}
+  select,input[type="text"],input[type="number"],input[type="color"],input[type="file"],textarea,button{
+    background:var(--panel2); color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:7px 9px; font-size:13px; outline:none;
+  }
+  select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+  label{font-size:12px; color:var(--muted); display:block; margin-bottom:3px}
+  .statusbar{
+    width:100%; padding:7px 10px; border-radius:8px; font-size:12.5px; font-weight:600;
+    background:#1b2c22; color:#7ee2a5; border:1px solid #284b36;
+  }
+  .statusbar.error{background:#2a1517; color:#ff9b96; border-color:#5b2a2d}
+  .wrap{ display:flex; gap:12px; padding:12px; align-items:flex-start;}
+  .main{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:12px}
+  .side{
+    flex:0 0 340px; display:flex; flex-direction:column; gap:12px; min-width:280px;
+  }
+  @media (max-width: 900px){
+    .wrap{flex-direction:column}
+    .side{flex:1 1 auto; width:100%}
+  }
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px; display:flex; flex-direction:column; gap:10px}
+  .panel h2{font-size:13px; margin:0; letter-spacing:.4px; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .panel h2 .pill{background:var(--panel2); border:1px solid var(--line); padding:2px 8px; border-radius:20px; font-size:11px; text-transform:none; letter-spacing:0; color:var(--accent2)}
+  .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .grow{flex:1 1 160px; min-width:120px}
+  .field{display:flex; flex-direction:column; gap:4px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:520px){.grid2{grid-template-columns:1fr}}
+  canvas{
+    width:100%; height:auto; max-height:72vh; border-radius:8px;
+    background:
+      repeating-conic-gradient(#23304a 0 25%, #1b2537 0 50%) 50% / 18px 18px;
+    border:1px solid var(--line); display:block;
+  }
+  .btn{
+    cursor:pointer; font-weight:700; border:none; border-radius:9px; padding:10px 14px; color:#fff;
+  }
+  .btn.primary{background:var(--accent)} .btn.success{background:#1f9d73} .btn.outline{background:var(--panel2); border:1px solid var(--line); color:var(--text)}
+  .btn.danger{background:#712a26; border:1px solid #8f3a36; color:#ffb0aa} .btn.ghost{background:transparent; border:1px solid var(--line); color:var(--muted)}
+  .btn:hover{filter:brightness(1.12)}
+  .file-drop{
+    border:2px dashed var(--line); border-radius:9px; padding:14px; text-align:center;
+    color:var(--muted); cursor:pointer; transition:border-color .15s, background .15s;
+  }
+  .file-drop.drag{border-color:var(--accent); background:rgba(61,139,253,.12); color:var(--accent)}
+  .img-card{
+    display:flex; gap:10px; align-items:center; padding:8px; border:1px solid var(--line);
+    border-radius:9px; background:var(--panel2); cursor:pointer;
+  }
+  .img-card.active{outline:2px solid var(--accent); border-color:var(--accent)}
+  .img-card img{width:56px; height:56px; object-fit:contain; border-radius:6px; background:#0d1320; border:1px solid var(--line)}
+  .img-info{flex:1 1 auto; min-width:0}
+  .img-name{font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .img-meta{font-size:11px; color:var(--muted)}
+  .img-del{padding:5px 8px; border-radius:7px; background:rgba(240,86,74,.15); color:#ff9b96; border:1px solid #5b2a2d; cursor:pointer}
+  .img-del:hover{background:rgba(240,86,74,.28)}
+  .thumb-prev{width:100%; height:80px; object-fit:contain; background:#0d1320; border:1px solid var(--line); border-radius:7px; display:none}
+  .thumb-prev.show{display:block}
+  .layer-frame{border:1px solid var(--line); border-radius:9px; background:var(--panel2); padding:10px; display:flex; flex-direction:column; gap:8px}
+  .layer-head{display:flex; align-items:center; gap:8px; justify-content:space-between}
+  .layer-head .ltitle{font-weight:700; font-size:13px}
+  .layer-toggle{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted)}
+  .layer-body{display:flex; flex-direction:column; gap:8px}
+  .layer-body.off{display:none}
+  .hex-row{display:flex; gap:6px}
+  .hex-row input[type="color"], .hex-row input[type="text"]{flex:1 1 auto}
+  textarea{resize:vertical; min-height:48px}
+  .range-row{display:flex; gap:8px; align-items:center}
+  .range-row input[type="range"]{flex:1 1 auto; accent-color:var(--accent)}
+  details{border:1px solid var(--line); border-radius:8px; background:var(--panel2); padding:6px 8px}
+  summary{cursor:pointer; font-size:12px; color:var(--muted); font-weight:600}
+  .mini{font-size:11px; color:var(--muted)}
+  .tag{display:inline-block; background:#0d1320; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:11px; color:var(--accent2); margin-left:6px}
+  code.note{font-size:11px; color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- ============ TypeScript 型定義（実行しない参照ブロック） ============ -->
+<script type="text/typescript"><!--
+interface ImageRecord {
+  id: number;
+  name: string;
+  file: File;
+  url: string;
+  dataUrl: string | null;      // FileReader で取得（サムネイル用）
+  width: number;
+  height: number;
+  bitmap: any | null;          // createImageBitmap デコード結果
+  img: HTMLImageElement | null; // fallback Image
+}
+interface LayerImageRecord {
+  name: string;
+  file: File;
+  url: string;
+  width: number;
+  height: number;
+  bitmap: any | null;
+  img: HTMLImageElement | null;
+}
+type AlignValue = "left" | "center" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+type OutputFormat = "png" | "jpeg" | "webp";
+type LangCode = "ja" | "en" | "zh" | "ko";
+--></script>
+
+<header>
+  <h1><span class="emoji">🖼️</span><span data-i18n="appTitle">画像変換アプリ</span></h1>
+  <div class="lang-wrap">
+    <label for="langSelect" class="sr-only" data-i18n="langLabel">言語</label>
+    <select id="langSelect" aria-label="Language">
+      <option value="ja" selected>日本語</option>
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+      <option value="ko">한국어</option>
+    </select>
+  </div>
+  <div class="statusbar error" id="statusBar" role="status" aria-live="polite">…</div>
+</header>
+
+<div class="wrap">
+  <!-- ============ メイン ============ -->
+  <main class="main">
+
+    <!-- プレビュー（常にトップ） -->
+    <section class="panel" id="previewPanel" aria-label="preview">
+      <h2><span data-i18n="previewTitle">プレビュー</span><span class="pill" id="previewInfo">—</span></h2>
+      <canvas id="previewCanvas" width="800" height="600"></canvas>
+      <div class="mini" data-i18n="gifNote">GIF入力は1フレーム（静止画）で読み込みます。アニメーションGIFの出力・再生成は不可です。</div>
+    </section>
+
+    <!-- 画像管理 -->
+    <section class="panel" id="imagesPanel" aria-label="images">
+      <h2><span data-i18n="imagesTitle">画像管理</span><span class="pill" id="imagesCount">0</span></h2>
+      <div class="file-drop" id="dropZone" role="button" tabindex="0">
+        <div data-i18n="selectHint">PNG / JPEG / WebP / GIF を選択、またはドラッグ＆ドロップ</div>
+      </div>
+      <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+      <div id="imagesList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto"></div>
+      <div class="row">
+        <button class="btn ghost" id="clearImages" data-i18n="clearAllLabel">すべて削除</button>
+      </div>
+    </section>
+
+    <!-- リサイズ -->
+    <section class="panel" id="resizePanel" aria-label="resize">
+      <h2><span data-i18n="resizeTitle">リサイズ</span></h2>
+      <div class="row">
+        <div class="field" style="flex:1 1 auto">
+          <label class="mini" for="resizeOn" data-i18n="resizeOnLabel">リサイズON</label>
+          <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer">
+            <input type="checkbox" id="resizeOn"><span data-i18n="resizeOn">リサイズを有効化</span>
+          </label>
+        </div>
+        <div class="field" style="flex:1 1 auto">
+          <label class="mini" for="lockAspect" data-i18n="lockAspectLabel">アスペクト比</label>
+          <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer">
+            <input type="checkbox" id="lockAspect" checked><span data-i18n="lockAspect">比率維持</span>
+          </label>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="resizeWidth" data-i18n="widthLabel">幅 (px)</label><input type="number" min="1" step="1" id="resizeWidth" data-i18n-placeholder="widthPlaceholder" placeholder="例: 1200"></div>
+        <div class="field"><label for="resizeHeight" data-i18n="heightLabel">高さ (px)</label><input type="number" min="1" step="1" id="resizeHeight" data-i18n-placeholder="heightPlaceholder" placeholder="例: 800"></div>
+      </div>
+      <div class="mini" data-i18n="resizeHint">リサイズOFF なら全画像を元サイズで出力</div>
+    </section>
+
+    <!-- 出力 -->
+    <section class="panel" id="outputPanel" aria-label="output">
+      <h2><span data-i18n="outputTitle">出力設定</span></h2>
+      <div class="grid2">
+        <div class="field">
+          <label for="formatSelect" data-i18n="formatLabel">出力形式</label>
+          <select id="formatSelect">
+            <option value="png" selected>PNG</option>
+            <option value="jpeg">JPEG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="qualitySlider" data-i18n="qualityLabel">品質 (JPEG/WebP)</label>
+          <div class="range-row">
+            <input type="range" id="qualitySlider" min="1" max="100" value="90">
+            <input type="number" id="qualityNumber" min="1" max="100" value="90" style="width:64px">
+          </div>
+        </div>
+      </div>
+      <div class="mini" data-i18n="qualityHint">PNGは品質指定なし（無損失）。JPEGは白背景塗り。</div>
+      <div class="row">
+        <button class="btn success" id="saveCurrentBtn" data-i18n="saveCurrentLabel">保存（現在の画像）</button>
+        <button class="btn primary" id="saveAllBtn" data-i18n="saveAllLabel">すべて保存（ZIP）</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ サイドバー: レイヤー ============ -->
+  <aside class="side" id="sidePanel" aria-label="layers">
+    <div class="panel">
+      <h2><span data-i18n="layersTitle">テキスト / 画像レイヤー</span>
+        <button class="btn ghost" id="toggleLayersBtn" data-i18n="toggleLayersLabel">表示切替</button>
+      </h2>
+      <div id="layersWrapper" style="display:flex;flex-direction:column;gap:10px">
+
+        <!-- レイヤー1 -->
+        <div class="layer-frame" id="layer1Frame">
+          <div class="layer-head">
+            <span class="ltitle" data-i18n="layer1Title">レイヤー 1</span>
+            <label class="layer-toggle" for="layer1Enabled"><input type="checkbox" id="layer1Enabled" checked><span data-i18n="layerEnabledShort">ON</span></label>
+          </div>
+          <div class="layer-body" id="layer1Body">
+            <label for="layer1Type" data-i18n="typeLabel">種類</label>
+            <select id="layer1Type">
+              <option value="text" selected>Text</option>
+              <option value="image">Image</option>
+            </select>
+            <!-- 共通 -->
+            <div class="grid2">
+              <div class="field"><label for="layer1X" data-i18n="xLabel">X%</label><input type="number" id="layer1X" min="0" max="100" step="0.5" value="50"></div>
+              <div class="field"><label for="layer1Y" data-i18n="yLabel">Y%</label><input type="number" id="layer1Y" min="0" max="100" step="0.5" value="88"></div>
+            </div>
+            <!-- Text 設定 -->
+            <div id="layer1TextBody" style="display:flex;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer1TextContent" data-i18n="contentLabel">内容（改行可）</label><textarea id="layer1TextContent" rows="3" placeholder="字幕テキスト"></textarea></div>
+              <div class="grid2">
+                <div class="field"><label for="layer1TextFontSize" data-i18n="fontSizeLabel">フォントサイズ</label><input type="number" min="1" step="1" id="layer1TextFontSize" value="36"></div>
+                <div class="field"><label for="layer1TextOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer1TextOpacity" value="100"></div>
+              </div>
+              <div class="field"><label for="layer1TextColor" data-i18n="colorLabel">色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer1TextColorPicker" value="#ffffff"><input type="text" id="layer1TextColor" maxlength="7" value="#ffffff" placeholder="#ffffff"></div>
+              </div>
+              <div class="field"><label for="layer1TextAlign" data-i18n="alignLabel">配置</label>
+                <select id="layer1TextAlign">
+                  <option value="left">left</option>
+                  <option value="center" selected>center</option>
+                  <option value="right">right</option>
+                  <option value="top-left">top-left</option>
+                  <option value="top-right">top-right</option>
+                  <option value="bottom-left">bottom-left</option>
+                  <option value="bottom-right">bottom-right</option>
+                </select>
+              </div>
+              <label class="layer-toggle" for="layer1TextShadow"><input type="checkbox" id="layer1TextShadow" checked><span data-i18n="shadowLabel">影</span></label>
+              <div class="field"><label for="layer1TextShadowColor" data-i18n="shadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer1TextShadowColorPicker" value="#000000"><input type="text" id="layer1TextShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer1TextShadowBlur" data-i18n="shadowBlurLabel">ぼかし px</label><input type="number" id="layer1TextShadowBlur" min="0" max="100" step="1" value="6"></div>
+            </div>
+            <!-- Image 設定 -->
+            <div id="layer1ImageBody" style="display:none;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer1ImageInput" data-i18n="imageLabel">レイヤー画像</label>
+                <input type="file" id="layer1ImageInput" accept="image/png,image/jpeg,image/webp,image/gif">
+              </div>
+              <img id="layer1ImageThumb" class="thumb-prev" alt="layer1 image thumb">
+              <div class="field"><label for="layer1ImageScale" data-i18n="scaleLabel">スケール (出力幅 %)</label><input type="number" min="1" max="1000" id="layer1ImageScale" value="30"></div>
+              <div class="field"><label for="layer1ImageOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer1ImageOpacity" value="100"></div>
+              <div class="field"><label for="layer1ImageShadowColor" data-i18n="imageShadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer1ImageShadowColorPicker" value="#000000"><input type="text" id="layer1ImageShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer1ImageShadowBlur" data-i18n="imageShadowBlurLabel">ぼかし px</label><input type="number" id="layer1ImageShadowBlur" min="0" max="100" id2="" step="1" value="8"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- レイヤー2 -->
+        <div class="layer-frame" id="layer2Frame">
+          <div class="layer-head">
+            <span class="ltitle" data-i18n="layer2Title">レイヤー 2</span>
+            <label class="layer-toggle" for="layer2Enabled"><input type="checkbox" id="layer2Enabled"><span data-i18n="layerEnabledShort">ON</span></label>
+          </div>
+          <div class="layer-body" id="layer2Body">
+            <label for="layer2Type" data-i18n="typeLabel">種類</label>
+            <select id="layer2Type">
+              <option value="text" selected>Text</option>
+              <option value="image">Image</option>
+            </select>
+            <div class="grid2">
+              <div class="field"><label for="layer2X" data-i18n="xLabel">X%</label><input type="number" id="layer2X" min="0" max="100" step="0.5" value="50"></div>
+              <div class="field"><label for="layer2Y" data-i18n="yLabel">Y%</label><input type="number" id="layer2Y" min="0" max="100" step="0.5" value="50"></div>
+            </div>
+            <div id="layer2TextBody" style="display:flex;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer2TextContent" data-i18n="contentLabel">内容（改行可）</label><textarea id="layer2TextContent" rows="2" placeholder="テキスト"></textarea></div>
+              <div class="grid2">
+                <div class="field"><label for="layer2TextFontSize" data-i18n="fontSizeLabel">フォントサイズ</label><input type="number" min="1" step="1" id="layer2TextFontSize" value="24"></div>
+                <div class="field"><label for="layer2TextOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer2TextOpacity" value="100"></div>
+              </div>
+              <div class="field"><label for="layer2TextColor" data-i18n="colorLabel">色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer2TextColorPicker" value="#ffffff"><input type="text" id="layer2TextColor" maxlength="7" value="#ffffff" placeholder="#ffffff"></div>
+              </div>
+              <div class="field"><label for="layer2TextAlign" data-i18n="alignLabel">配置</label>
+                <select id="layer2TextAlign">
+                  <option value="left">left</option>
+                  <option value="center" selected>center</option>
+                  <option value="right">right</option>
+                  <option value="top-left">top-left</option>
+                  <option value="top-right">top-right</option>
+                  <option value="bottom-left">bottom-left</option>
+                  <option value="bottom-right">bottom-right</option>
+                </select>
+              </div>
+              <label class="layer-toggle" for="layer2TextShadow"><input type="checkbox" id="layer2TextShadow" checked><span data-i18n="shadowLabel">影</span></label>
+              <div class="field"><label for="layer2TextShadowColor" data-i18n="shadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer2TextShadowColorPicker" value="#000000"><input type="text" id="layer2TextShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer2TextShadowBlur" data-i18n="shadowBlurLabel">ぼかし px</label><input type="number" id="layer2TextShadowBlur" min="0" max="100" step="1" value="4"></div>
+            </div>
+            <div id="layer2ImageBody" style="display:none;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer2ImageInput" data-i18n="imageLabel">レイヤー画像</label>
+                <input type="file" id="layer2ImageInput" accept="image/png,image/jpeg,image/webp,image/gif">
+              </div>
+              <img id="layer2ImageThumb" class="thumb-prev" alt="layer2 image thumb">
+              <div class="field"><label for="layer2ImageScale" data-i18n="scaleLabel">スケール (出力幅 %)</label><input type="number" min="1" max="1000" id="layer2ImageScale" value="30"></div>
+              <div class="field"><label for="layer2ImageOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer2ImageOpacity" value="100"></div>
+              <div class="field"><label for="layer2ImageShadowColor" data-i18n="imageShadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer2ImageShadowColorPicker" value="#000000"><input type="text" id="layer2ImageShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer2ImageShadowBlur" data-i18n="imageShadowBlurLabel">ぼかし px</label><input type="number" id="layer2ImageShadowBlur" min="0" max="100" step="1" value="8"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- レイヤー3 -->
+        <div class="layer-frame" id="layer3Frame">
+          <div class="layer-head">
+            <span class="ltitle" data-i18n="layer3Title">レイヤー 3</span>
+            <label class="layer-toggle" for="layer3Enabled"><input type="checkbox" id="layer3Enabled"><span data-i18n="layerEnabledShort">ON</span></label>
+          </div>
+          <div class="layer-body" id="layer3Body">
+            <label for="layer3Type" data-i18n="typeLabel">種類</label>
+            <select id="layer3Type">
+              <option value="text" selected>Text</option>
+              <option value="image">Image</option>
+            </select>
+            <div class="grid2">
+              <div class="field"><label for="layer3X" data-i18n="xLabel">X%</label><input type="number" id="layer3X" min="0" max="100" step="0.5" value="50"></div>
+              <div class="field"><label for="layer3Y" data-i18n="yLabel">Y%</label><input type="number" id="layer3Y" min="0" max="100" step="0.5" value="50"></div>
+            </div>
+            <div id="layer3TextBody" style="display:flex;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer3TextContent" data-i18n="contentLabel">内容（改行可）</label><textarea id="layer3TextContent" rows="2" placeholder="テキスト"></textarea></div>
+              <div class="grid2">
+                <div class="field"><label for="layer3TextFontSize" data-i18n="fontSizeLabel">フォントサイズ</label><input type="number" min="1" step="1" id="layer3TextFontSize" value="24"></div>
+                <div class="field"><label for="layer3TextOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer3TextOpacity" value="100"></div>
+              </div>
+              <div class="field"><label for="layer3TextColor" data-i18n="colorLabel">色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer3TextColorPicker" value="#ffffff"><input type="text" id="layer3TextColor" maxlength="7" value="#ffffff" placeholder="#ffffff"></div>
+              </div>
+              <div class="field"><label for="layer3TextAlign" data-i18n="alignLabel">配置</label>
+                <select id="layer3TextAlign">
+                  <option value="left">left</option>
+                  <option value="center" selected>center</option>
+                  <option value="right">right</option>
+                  <option value="top-left">top-left</option>
+                  <option value="top-right">top-right</option>
+                  <option value="bottom-left">bottom-left</option>
+                  <option value="bottom-right">bottom-right</option>
+                </select>
+              </div>
+              <label class="layer-toggle" for="layer3TextShadow"><input type="checkbox" id="layer3TextShadow" checked><span data-i18n="shadowLabel">影</span></label>
+              <div class="field"><label for="layer3TextShadowColor" data-i18n="shadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer3TextShadowColorPicker" value="#000000"><input type="text" id="layer3TextShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer3TextShadowBlur" data-i18n="shadowBlurLabel">ぼかし px</label><input type="number" id="layer3TextShadowBlur" min="0" max="100" step="1" value="4"></div>
+            </div>
+            <div id="layer3ImageBody" style="display:none;flex-direction:column;gap:8px">
+              <div class="field"><label for="layer3ImageInput" data-i18n="imageLabel">レイヤー画像</label>
+                <input type="file" id="layer3ImageInput" accept="image/png,image/jpeg,image/webp,image/gif">
+              </div>
+              <img id="layer3ImageThumb" class="thumb-prev" alt="layer3 image thumb">
+              <div class="field"><label for="layer3ImageScale" data-i18n="scaleLabel">スケール (出力幅 %)</label><input type="number" min="1" max="1000" id="layer3ImageScale" value="30"></div>
+              <div class="field"><label for="layer3ImageOpacity" data-i18n="opacityLabel">不透明度 %</label><input type="number" min="0" max="100" id="layer3ImageOpacity" value="100"></div>
+              <div class="field"><label for="layer3ImageShadowColor" data-i18n="imageShadowColorLabel">影色 (HEX)</label>
+                <div class="hex-row"><input type="color" id="layer3ImageShadowColorPicker" value="#000000"><input type="text" id="layer3ImageShadowColor" maxlength="7" value="#000000"></div>
+              </div>
+              <div class="field"><label for="layer3ImageShadowBlur" data-i18n="imageShadowBlurLabel">ぼかし px</label><input type="number" id="layer3ImageShadowBlur" min="0" max="100" step="1" value="8"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ========================================================
+  // i18n（日本語/英語/中文/한국어 の4言語）
+  // ========================================================
+  const I18N = {
+    ja: {
+      appTitle: '画像変換アプリ', langLabel: '言語', previewTitle: 'プレビュー（最上部）',
+      imagesTitle: '画像管理', selectHint: 'PNG / JPEG / WebP / GIF を選択、またはファイルをドラッグ＆ドロップ',
+      clearAllLabel: 'すべて削除', resizeTitle: 'リサイズ', resizeOn: 'リサイズを有効化',
+      resizeOffLabel: 'リサイズ OFF（元サイズで出力）', resizeHint: 'リサイズ OFF なら全画像を元サイズで出力',
+      lockAspect: 'アスペクト比維持', widthLabel: '幅 (px)', heightLabel: '高さ (px)',
+      widthPlaceholder: '例: 1200', heightPlaceholder: '例: 800',
+      outputTitle: '出力設定', formatLabel: '出力形式', qualityLabel: '品質（JPEG/WebP）',
+      qualityHint: 'PNG は品質指定なし（無損失）。JPEG は白背景塗り（透明不可）。WebP は品質スライダ有効。',
+      saveCurrentLabel: '保存（現在の画像）', saveAllLabel: 'すべて保存（ZIP）',
+      layersTitle: 'テキスト / 画像レイヤー', toggleLayersLabel: '表示切替', layerEnabledShort: 'ON',
+      layer1Title: 'レイヤー 1', layer2Title: 'レイヤー 2', layer3Title: 'レイヤー 3',
+      typeLabel: '種類', contentLabel: '内容（改行可）', fontSizeLabel: 'フォントサイズ',
+      colorLabel: '色 (HEX)', opacityLabel: '不透明度 %', alignLabel: '配置',
+      shadowLabel: '影', shadowColorLabel: '影色 (HEX)', shadowBlurLabel: 'ぼかし px',
+      scaleLabel: 'スケール (出力幅の %)', imageLabel: 'レイヤー画像', imageShadowColorLabel: '影色 (HEX)',
+      imageShadowBlurLabel: 'ぼかし px', xLabel: 'X%', yLabel: 'Y%', imageOpacityLabel: '不透明度 %',
+      gifNote: 'GIF入力は1フレーム（静止画）で読み込みます。アニメーションGIFの出力・再生成は不可です。',
+      typeText: 'Text', typeImage: 'Image', readyMsg: '準備完了', statusSaved: '保存しました',
+      statusSavedAll: 'すべて保存しました (N 件)', statusAdded: '画像を追加しました (N 件)',
+      statusAllRemoved: '画像をすべて削除しました',
+      errNone: '画像が選択されていません', errNoCurrent: '現在の画像が選択されていません（画像カードを選択してください）',
+      errUnsupported: '未対応の形式です（AVIF / JPEG XL など）',
+      errDecode: '画像の読み込みに失敗しました',
+      errResize: 'リサイズ値が無効です（幅・高さは 1 以上の整数）',
+      errLayerImage: 'レイヤー画像が選択されていません',
+      errGifOutput: 'GIF 出力はサポートされていません',
+      errZip: 'ZIP の生成に失敗しました',
+      errInit: '初期化に失敗しました', errReDraw: 'レイヤー描画に失敗しました',
+      errGeneric: '処理中にエラーが発生しました',
+      align_left: '左', align_center: '中央', align_right: '右',
+      align_top_left: '左上', align_top_right: '右上', align_bottom_left: '左下', align_bottom_right: '右下',
+      statusCurrent: '現在: ', statusSize: 'サイズ: ', statusLayers: 'レイヤー: '
+    },
+    en: {
+      appTitle: 'Image Convert', langLabel: 'Language', previewTitle: 'Preview (top)',
+      imagesTitle: 'Images', selectHint: 'Select PNG / JPEG / WebP / GIF, or drop files',
+      clearAllLabel: 'Remove all', resizeTitle: 'Resize', resizeOn: 'Enable resize',
+      resizeOffLabel: 'Resize OFF (original size)', resizeHint: 'OFF → every image is exported at original size',
+      lockAspect: 'Keep aspect', widthLabel: 'Width (px)', heightLabel: 'Height (px)',
+      widthPlaceholder: 'e.g. 1200', heightPlaceholder: 'e.g. 800',
+      outputTitle: 'Output', formatLabel: 'Output format', qualityLabel: 'Quality (JPEG/WebP)',
+      qualityHint: 'PNG: no quality (lossless). JPEG: white background fill (no alpha). WebP: quality slider.',
+      saveCurrentLabel: 'Save (current image)', saveAllLabel: 'Save all (ZIP)',
+      layersTitle: 'Text / Image Layers', toggleLayersLabel: 'Toggle', layerEnabledShort: 'ON',
+      layer1Title: 'Layer 1', layer2Title: 'Layer 2', layer3Title: 'Layer 3',
+      typeLabel: 'Type', contentLabel: 'Content (newline ok)', fontSizeLabel: 'Font size',
+      colorLabel: 'Color (HEX)', opacityLabel: 'Opacity %', alignLabel: 'Placement',
+      shadowLabel: 'Shadow', shadowColorLabel: 'Shadow color (HEX)', shadowBlurLabel: 'Blur px',
+      scaleLabel: 'Scale (% of output width)', imageLabel: 'Layer image', imageShadowColorLabel: 'Shadow color (HEX)',
+      imageShadowBlurLabel: 'Blur px', xLabel: 'X%', yLabel: 'Y%', imageOpacityLabel: 'Opacity %',
+      gifNote: 'GIF input loads the first frame only (static). Animated-GIF output/regeneration is not supported.',
+      typeText: 'Text', typeImage: 'Image', readyMsg: 'Ready', statusSaved: 'Saved',
+      statusSavedAll: 'All saved (N items)', statusAdded: 'Added images (N items)',
+      statusAllRemoved: 'Removed all images',
+      errNone: 'No image selected', errNoCurrent: 'No current image selected (pick an image card)',
+      errUnsupported: 'Unsupported format (AVIF / JPEG XL, etc.)',
+      errDecode: 'Failed to load image',
+      errResize: 'Invalid resize value (width/height must be integers >= 1)',
+      errLayerImage: 'Layer image is not selected',
+      errGifOutput: 'GIF output is not supported',
+      errZip: 'ZIP generation failed',
+      errInit: 'Initialization failed', errReDraw: 'Layer render failed',
+      errGeneric: 'An error occurred during processing',
+      align_left: 'Left', align_center: 'Center', align_right: 'Right',
+      align_top_left: 'Top-left', align_top_right: 'Top-right', align_bottom_left: 'Bottom-left', align_bottom_right: 'Bottom-right',
+      statusCurrent: 'Current: ', statusSize: 'Size: ', statusLayers: 'Layers: '
+    },
+    zh: {
+      appTitle: '图像转换应用', langLabel: '语言', previewTitle: '预览（顶部）',
+      imagesTitle: '图像管理', selectHint: '选择 PNG / JPEG / WebP / GIF，或拖放文件',
+      clearAllLabel: '全部删除', resizeTitle: '缩放', resizeOn: '启用缩放',
+      resizeOffLabel: '缩放 OFF（原尺寸输出）', resizeHint: 'OFF 时所有图片按原尺寸输出',
+      lockAspect: '保持比例', widthLabel: '宽度 (px)', heightLabel: '高度 (px)',
+      widthPlaceholder: '例如: 1200', heightPlaceholder: '例如: 800',
+      outputTitle: '输出设置', formatLabel: '输出格式', qualityLabel: '质量 (JPEG/WebP)',
+      qualityHint: 'PNG：无质量（无损）。JPEG：白底填充（不支持透明）。WebP：质量滑块。',
+      saveCurrentLabel: '保存（当前图像）', saveAllLabel: '全部保存（ZIP）',
+      layersTitle: '文本 / 图像图层', toggleLayersLabel: '切换显示', layerEnabledShort: 'ON',
+      layer1Title: '图层 1', layer2Title: '图层 2', layer3Title: '图层 3',
+      typeLabel: '类型', contentLabel: '内容（支持换行）', fontSizeLabel: '字体大小',
+      colorLabel: '颜色 (HEX)', opacityLabel: '不透明度 %', alignLabel: '位置',
+      shadowLabel: '阴影', shadowColorLabel: '阴影颜色 (HEX)', shadowBlurLabel: '模糊 px',
+      scaleLabel: '缩放（输出宽度 %）', imageLabel: '图层图片', imageShadowColorLabel: '阴影颜色 (HEX)',
+      imageShadowBlurLabel: '模糊 px', xLabel: 'X%', yLabel: 'Y%', imageOpacityLabel: '不透明度 %',
+      gifNote: 'GIF 输入仅加载第 1 帧（静态）。不支持生成/输出动画 GIF。',
+      typeText: '文本', typeImage: '图像', readyMsg: '就绪', statusSaved: '已保存',
+      statusSavedAll: '全部保存（N 项）', statusAdded: '已添加图像（N 项）',
+      statusAllRemoved: '已删除全部图像',
+      errNone: '未选择图像', errNoCurrent: '未选择当前图像（请选择图像卡片）',
+      errUnsupported: '不支持的格式（AVIF / JPEG XL 等）',
+      errDecode: '加载图片失败',
+      errResize: '无效的缩放值（宽/高需为≥1的整数）',
+      errLayerImage: '图层图片未选择',
+      errGifOutput: 'GIF 输出不受支持',
+      errZip: 'ZIP 生成失败',
+      errInit: '初始化失败', errReDraw: '图层渲染失败',
+      errGeneric: '处理中发生错误',
+      align_left: '左', align_center: '居中', align_right: '右',
+      align_top_left: '左上', align_top_right: '右上', align_bottom_left: '左下', align_bottom_right: '右下',
+      statusCurrent: '当前: ', statusSize: '尺寸: ', statusLayers: '图层: '
+    },
+    ko: {
+      appTitle: '이미지 변환 앱', langLabel: '언어', previewTitle: '미리보기 (상단)',
+      imagesTitle: '이미지 관리', selectHint: 'PNG / JPEG / WebP / GIF 선택 또는 드래그&드롭',
+      clearAllLabel: '전체 삭제', resizeTitle: '크기 조절', resizeOn: '크기 조절 활성화',
+      resizeOffLabel: '크기 조절 OFF (원본 크기로 출력)', resizeHint: 'OFF 시 모든 이미지 원본 크기로 출력',
+      lockAspect: '비율 유지', widthLabel: '폭 (px)', heightLabel: '높이 (px)',
+      widthPlaceholder: '예: 1200', heightPlaceholder: '예: 800',
+      outputTitle: '출력 설정', formatLabel: '출력 형식', qualityLabel: '품질 (JPEG/WebP)',
+      qualityHint: 'PNG: 품질 없음 (무손실). JPEG: 흰 배경 채우기 (투명 불가). WebP: 품질 슬라이더.',
+      saveCurrentLabel: '저장 (현재 이미지)', saveAllLabel: '모두 저장 (ZIP)',
+      layersTitle: '텍스트 / 이미지 레이어', toggleLayersLabel: '표시 전환', layerEnabledShort: 'ON',
+      layer1Title: '레이어 1', layer2Title: '레이어 2', layer3Title: '레이어 3',
+      typeLabel: '유형', contentLabel: '내용 (줄바꿈 가능)', fontSizeLabel: '폰트 크기',
+      colorLabel: '색상 (HEX)', opacityLabel: '불투명도 %', alignLabel: '위치',
+      shadowLabel: '그림자', shadowColorLabel: '그림자 색상 (HEX)', shadowBlurLabel: '흐림 px',
+      scaleLabel: '스케일 (출력 폭 %)', imageLabel: '레이어 이미지', imageShadowColorLabel: '그림자 색상 (HEX)',
+      imageShadowBlurLabel: '흐림 px', xLabel: 'X%', yLabel: 'Y%', imageOpacityLabel: '불투명도 %',
+      gifNote: 'GIF 입력은 첫 프레임만 로드(정적)됩니다. 애니메이션 GIF 출력/재생성은 불가합니다.',
+      typeText: '텍스트', typeImage: '이미지', readyMsg: '준비 완료', statusSaved: '저장됨',
+      statusSavedAll: '모두 저장됨 (N 항목)', statusAdded: '이미지 추가됨 (N 항목)',
+      statusAllRemoved: '모든 이미지 삭제됨',
+      errNone: '이미지가 선택되지 않았습니다', errNoCurrent: '현재 이미지가 선택되지 않았습니다(이미지 카드를 선택하세요)',
+      errUnsupported: '지원되지 않는 형식 (AVIF / JPEG XL 등)',
+      errDecode: '이미지 로드 실패',
+      errResize: '잘못된 크기 값 (폭/높이는 1이상 정수)',
+      errLayerImage: '이미지 레이어가 선택되지 않았습니다',
+      errGifOutput: 'GIF 출력은 지원되지 않습니다',
+      errZip: 'ZIP 생성 실패',
+      errInit: '초기화 실패', errReDraw: '레이어 렌더링 실패',
+      errGeneric: '처리 중 오류',
+      align_left: '왼쪽', align_center: '중앙', align_right: '오른쪽',
+      align_top_left: '좌상', align_top_right: '우상', align_bottom_left: '좌하', align_bottom_right: '우하',
+      statusCurrent: '현재: ', statusSize: '크기: ', statusLayers: '레이어: '
+    }
+  };
+
+  const STATE = {
+    lang: 'ja',
+    images: [],       // ImageRecord[]
+    currentId: null,  // currently displayed image id
+    layers: {
+      1: { text: null, image: null },
+      2: { text: null, image: null },
+      3: { text: null, image: null }
+    },   // per-layer decoded image records (image layers)
+    statusKey: null,
+    statusParams: null,
+    statusError: false
+  };
+
+  // ========================================================
+  // ユーティリティ
+  // ========================================================
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function t(key, params){
+    const dict = I18N[STATE.lang] || I18N.ja;
+    let s = (dict[key] !== undefined) ? dict[key] : (I18N.ja[key] !== undefined ? I18N.ja[key] : key);
+    if (params && typeof params === 'object') {
+      for (const k in params) s = s.split('{' + k + '}').join(String(params[k]));
+    }
+    return s;
+  }
+
+  function setStatus(key, params, isError){
+    STATE.statusKey = key;
+    STATE.statusParams = params || null;
+    STATE.statusError = !!isError;
+    const bar = $('statusBar');
+    bar.textContent = t(key, params);
+    bar.classList.toggle('error', STATE.statusError);
+  }
+
+  function renderStatus(){
+    if (!STATE.statusKey) return;
+    const bar = $('statusBar');
+    bar.textContent = t(STATE.statusKey, STATE.statusParams);
+    bar.classList.toggle('error', STATE.statusError);
+  }
+
+  function isUnsupportedType(name, mime){
+    const ext = String(name || '').toLowerCase().replace(/^.*\./, '');
+    // AVIF / JPEG XL / その他
+    const unsupportedExts = ['avif','jxl','heic','heif','webp2','ppm','bmp','raw'];
+    const unsupportedMimes = ['image/avif','image/jxl','image/heic','image/heif'];
+    if (mime && unsupportedMimes.includes(mime.toLowerCase())) return true;
+    if (unsupportedExts.includes(ext)) return true;
+    const supportedExts = ['png','jpg','jpeg','webp','gif'];
+    const supportedMimes = ['image/png','image/jpeg','image/webp','image/gif'];
+    if (mime && supportedMimes.includes(mime.toLowerCase())) return false;
+    if (supportedExts.includes(ext)) return false;
+    // 拡張子不明・mime不明 → 不支持扱い
+    return true;
+  }
+
+  const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  function toRgba(hex, alpha){
+    if (!HEX_RE.test(hex)) return 'rgba(0,0,0,' + alpha + ')';
+    let h = hex.slice(1);
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  function applyLanguage(){
+    document.documentElement.lang = STATE.lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      const dict = I18N[STATE.lang] || I18N.ja;
+      if (dict[k] === undefined) return;
+      el.textContent = dict[k];
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      const k = el.getAttribute('data-i18n-placeholder');
+      const dict = I18N[STATE.lang] || I18N.ja;
+      if (dict[k] === undefined) return;
+      el.setAttribute('placeholder', dict[k]);
+    });
+    renderStatus();
+    updateOutputNote();
+  }
+
+  function updateOutputNote(){ /* 品質ヒントは language 非依存の静的表示のみ（必要に応じて将来拡張） */ }
+
+  // ========================================================
+  // 入力エラーラッパ
+  // ========================================================
+  function failAndReturn(key, params, isError){
+    setStatus(key, params, isError !== false);
+    throw { __halt: true, code: key };
+  }
+
+  // ========================================================
+  // 画像読み込み (FileReader + createImageBitmap / fallback Image)
+  // ========================================================
+  function loadImageRecord(file){
+    return new Promise((resolve, reject) => {
+      // FileReader: サムネイル用 dataURL
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result;
+        const url = URL.createObjectURL(file);
+        if (typeof createImageBitmap === 'function') {
+          // createImageBitmap（非対応ならフォールバック）
+          Promise.resolve(createImageBitmap(file)).then(bitmap => {
+            resolve({ id: 0, name: file.name, file, url, dataUrl, width: bitmap.width, height: bitmap.height, bitmap, img: null });
+          }).catch(() => {
+            loadViaImageFallback(file, url, dataUrl).then(rec => resolve(rec)).catch(reject);
+          });
+        } else {
+          loadViaImageFallback(file, url, dataUrl).then(rec => resolve(rec)).catch(reject);
+        }
+      };
+      reader.onerror = () => reject(new Error('file-read'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function loadViaImageFallback(file, url, dataUrl){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ id: 0, name: file.name, file, url, dataUrl, width: img.naturalWidth, height: img.naturalHeight, bitmap: null, img });
+      img.onerror = () => reject(new Error('img-load'));
+      img.src = url || dataUrl;
+    });
+  }
+
+  function validateImageFile(file){
+    if (!file) return 'errNone';
+    if (isUnsupportedType(file.name, file.type)) return 'errUnsupported';
+    return null;
+  }
+
+  // ========================================================
+  // 画像リスト描画（最小生成の集約）
+  // ========================================================
+  function renderImageCards(){
+    const list = $('imagesList');
+    list.innerHTML = '';
+    $('imagesCount').textContent = String(STATE.images.length);
+    STATE.images.forEach(rec => {
+      const card = document.createElement('div');
+      card.className = 'img-card' + (rec.id === STATE.currentId ? ' active' : '');
+      card.setAttribute('data-id', rec.id);
+      card.innerHTML = '<img alt="' + esc(rec.name) + '">' +
+        '<div class="img-info"><div class="img-name">' + esc(rec.name) + '</div>' +
+        '<div class="img-meta">' + rec.width + ' × ' + rec.height + ' px</div></div>' +
+        '<button class="img-del" title="delete">✕</button>';
+      const imgEl = card.querySelector('img');
+      imgEl.src = rec.dataUrl || rec.url;
+      imgEl.alt = esc(rec.name);
+      card.addEventListener('click', (e) => {
+        if (e.target && e.target.classList && e.target.classList.contains('img-del')) {
+          deleteImage(rec.id);
+          return;
+        }
+        selectImage(rec.id);
+      });
+      list.appendChild(card);
+    });
+  }
+
+  function selectImage(id){
+    STATE.currentId = id;
+    renderImageCards();
+    redrawPreview();
+    setStatus('readyMsg', null, false);
+  }
+
+  function deleteImage(id){
+    const idx = STATE.images.findIndex(r => r.id === id);
+    if (idx < 0) return;
+    const rec = STATE.images[idx];
+    URL.revokeObjectURL(rec.url);
+    if (rec.bitmap && rec.bitmap.close) rec.bitmap.close();
+    STATE.images.splice(idx, 1);
+    if (STATE.currentId === id) STATE.currentId = STATE.images[0] ? STATE.images[0].id : null;
+    renderImageCards();
+    redrawPreview();
+    setStatus(STATE.images.length ? 'readyMsg' : 'statusAllRemoved', null, false);
+  }
+
+  async function handleFiles(fileList){
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    // サポート検証
+    for (const f of files) {
+      if (isUnsupportedType(f.name, f.type)) {
+        setStatus('errUnsupported', null, true);
+        return; // 画像読込全体を止めない方針はサムネイル側に限定し、不支持は明確に中断
+      }
+    }
+    let added = 0;
+    for (const f of files) {
+      try {
+        const rec = await loadImageRecord(f);
+        rec.id = ++STATE._nextId;
+        STATE.images.push(rec);
+        added++;
+      } catch (e) {
+        // サムネイル/画像読込の失敗でも画像読込全体は止めない
+        setStatus('errDecode', { name: f.name }, true);
+        // このファイルだけスキップして継続
+      }
+    }
+    if (added > 0 && STATE.currentId == null) STATE.currentId = STATE.images[0].id;
+    renderImageCards();
+    redrawPreview();
+    setStatus(added > 0 ? 'statusAdded' : 'errDecode', added > 0 ? { n: added } : null, added === 0);
+  }
+
+  // ========================================================
+  // 再描画（プレビュー）
+  // ========================================================
+  function getOutputDimensions(rec){
+    const resizeOn = $('resizeOn').checked;
+    if (!resizeOn) return { w: rec.width, h: rec.height };
+    const wInput = parseInt($('resizeWidth').value, 10);
+    const hInput = parseInt($('resizeHeight').value, 10);
+    let w = Number.isFinite(wInput) && wInput > 0 ? wInput : rec.width;
+    let h = Number.isFinite(hInput) && hInput > 0 ? hInput : Math.round(rec.height * (w / rec.width));
+    if ($('lockAspect').checked && Number.isFinite(wInput) && wInput > 0) {
+      h = Math.round(rec.height * (w / rec.width));
+    }
+    return { w, h };
+  }
+
+  function validateResize(rec){
+    const resizeOn = $('resizeOn').checked;
+    if (!resizeOn) return null;
+    const wInput = parseInt($('resizeWidth').value, 10);
+    const hInput = parseInt($('resizeHeight').value, 10);
+    const wOk = Number.isFinite(wInput) && wInput > 0;
+    const hOk = Number.isFinite(hInput) && hInput > 0;
+    if (!wOk && !hOk) return 'errResize';               // 両方未入力
+    if ($('lockAspect').checked && !wOk && !hOk) return 'errResize';
+    if (wOk && !hOk && !$('lockAspect').checked) return 'errResize'; // 比率解除で幅だけ → 高が無効
+    if (wOk && hOk && Math.abs((wInput / hInput) - (rec.width / rec.height)) > 0.001 && $('lockAspect').checked) {
+      // lockAspect 時は比率補正済みだが、明示値と不一致が残らないよう補正しない（保存側で補正）
+      // エラーにはしない（lock 前提）
+    }
+    if (!wOk && !hOk) return 'errResize';
+    return null;
+  }
+
+  function drawImageTo(canvas, rec, layerIndex, opts){
+    // opts: { width, height, background, layer }
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (opts.background) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    // ベース画像（レサイズ適用）
+    const draw = rec.bitmap ? rec.bitmap : rec.img;
+    if (draw) ctx.drawImage(draw, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    drawLayers(canvas, layerIndex, opts);
+    return canvas;
+  }
+
+  function drawLayers(canvas, layerIndex, opts){
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    // レイヤー1→3 の順で描画（レイヤー3 が前面）
+    for (let i = 1; i <= 3; i++) {
+      const frame = $('layer' + i + 'Frame');
+      if (!frame) continue;
+      const enabled = $('layer' + i + 'Enabled').checked;
+      if (!enabled) continue;
+      const type = $('layer' + i + 'Type').value;
+      const xPct = parseFloat($('layer' + i + 'X').value) || 0;
+      const yPct = parseFloat($('layer' + i + 'Y').value) || 0;
+      const ax = (xPct / 100) * W;
+      const ay = (yPct / 100) * H;
+      ctx.save();
+      if (type === 'text') {
+        const content = $('layer' + i + 'TextContent').value;
+        if (!content || !content.trim()) { ctx.restore(); continue; }
+        const fontSize = parseInt($('layer' + i + 'TextFontSize').value, 10) || 24;
+        const colorHex = $('layer' + i + 'TextColor').value.trim() || '#ffffff';
+        const opacity = clampPct(parseFloat($('layer' + i + 'TextOpacity').value));
+        const align = $('layer' + i + 'TextAlign').value;
+        const shadowOn = $('layer' + i + 'TextShadow').checked;
+        const shadowColor = $('layer' + i + 'TextShadowColor').value.trim() || '#000000';
+        const shadowBlur = parseInt($('layer' + i + 'TextShadowBlur').value, 10) || 0;
+
+        const lines = content.split(/\r\n|\n|\r/);
+        const lineHeight = fontSize * 1.3;
+        const blockH = lines.length * lineHeight;
+
+        ctx.font = fontSize + 'px system-ui, -apple-system, "Segoe UI", "Noto Sans JP", sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = opacity / 100;
+
+        if (shadowOn && shadowBlur > 0) {
+          ctx.shadowColor = toRgba(shadowColor, 1);
+          ctx.shadowBlur = shadowBlur;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.max(2, shadowBlur * 0.4);
+        }
+
+        ctx.fillStyle = toRgba(colorHex, 1);
+
+        const pad = fontSize * 0.25;
+        const blockMaxW = W * 0.96;
+
+        // X/Y のアンカー基準
+        let textAlign = 'center';
+        let blockXStart = ax - blockMaxW / 2; // fallback
+        let verticalTop = ay - blockH / 2;
+
+        if (align === 'left') {
+          textAlign = 'left';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax;
+          verticalTop = ay - blockH / 2;
+        } else if (align === 'center') {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const blockCenter = ax;
+          verticalTop = ay - blockH / 2;
+          blockXStart = ax - blockMaxW / 2;
+        } else if (align === 'right') {
+          textAlign = 'right';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax - blockMaxW; // not used with textAlign=right
+          verticalTop = ay - blockH / 2;
+        } else if (align === 'top-left') {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax;
+          verticalTop = ay; // top edge
+        } else if (align === 'top-right') {
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax; // right edge
+          verticalTop = ay;
+        } else if (align === 'bottom-left') {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax;
+          verticalTop = ay - blockH; // bottom edge at ay
+        } else if (align === 'bottom-right') {
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          blockXStart = ax;
+          verticalTop = ay - blockH;
+        }
+
+        // 各行描画（ブロック内で個別に中央/左/右寄せ）
+        for (let li = 0; li < lines.length; li++) {
+          const line = lines[li];
+          if (!line.trim() && li > 0) { continue; } // 空行も維持（上の lineHeight に含まれる）
+          const y = verticalTop + lineHeight * (li + 0.5);
+          let x = ax;
+          if (align === 'left' || align === 'top-left' || align === 'bottom-left') x = ax;
+          else if (align === 'right' || align === 'top-right' || align === 'bottom-right') x = ax;
+          else x = ax;
+          // center: x は X% 位置
+          ctx.fillText(line, x, y);
+        }
+      } else if (type === 'image') {
+        const rec = STATE.layers[i].image;
+        if (!rec) { ctx.restore(); continue; } // 未選択 → 描画しない（保存時はエラー）
+        const scale = parseFloat($('layer' + i + 'ImageScale').value) || 30;
+        const opacity = clampPct(parseFloat($('layer' + i + 'ImageOpacity').value));
+        const scPct = clampScale(scale);
+        const lw = Math.max(1, Math.round(W * scPct / 100));
+        const ratio = rec.width > 0 && rec.height > 0 ? rec.width / rec.height : 1;
+        const lh = Math.max(1, Math.round(lw / ratio));
+        const imgDraw = rec.bitmap ? rec.bitmap : rec.img;
+        ctx.globalAlpha = opacity / 100;
+        const blur = parseInt($('layer' + i + 'ImageShadowBlur').value, 10) || 0;
+        const sColor = $('layer' + i + 'ImageShadowColor').value.trim() || '#000000';
+        if (blur > 0) {
+          ctx.shadowColor = toRgba(sColor, 1);
+          ctx.shadowBlur = blur;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.max(2, Math.round(blur * 0.4));
+        }
+        ctx.drawImage(imgDraw, ax - lw / 2, ay - lh / 2, lw, lh);
+      }
+      ctx.restore();
+    }
+  }
+
+  function clampPct(v){ if (!Number.isFinite(v)) return 100; return Math.max(0, Math.min(100, v)); }
+  function clampScale(v){ if (!Number.isFinite(v)) return 30; return Math.max(1, Math.min(1000, v)); }
+
+  function renderCanvasTo(canvas, rec, opts){
+    if (!rec) return null;
+    const dims = getOutputDimensions(rec);
+    canvas.width = dims.w;
+    canvas.height = dims.h;
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    const format = $('formatSelect').value;
+    if (format === 'jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.restore();
+    drawImageTo(canvas, rec, 1, { format, background: format === 'jpeg' });
+    return canvas;
+  }
+
+  function redrawPreview(){
+    try {
+      const rec = STATE.images.find(r => r.id === STATE.currentId) || STATE.images[0];
+      const canvas = $('previewCanvas');
+      if (!rec) {
+        canvas.width = 800; canvas.height = 600;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#141a28'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        $('previewInfo').textContent = '—';
+        return;
+      }
+      // プレビューでもアスペクト/リサイズ補正を適用
+      const dataUrl = renderCanvasTo(canvas, rec, { preview: true });
+      const info = rec.name + '  ' + canvas.width + '×' + canvas.height + 'px';
+      $('previewInfo').textContent = info;
+    } catch (e) {
+      // 再描画失敗時も画面は止めないが、エラーは status に出す
+      if (e && e.__halt) return;
+      setStatus('errReDraw', null, true);
+    }
+  }
+
+  // ========================================================
+  // 保存処理（単件/ZIP）
+  // ========================================================
+  function canvasToBlob(canvas, format, quality){
+    return new Promise((resolve, reject) => {
+      let mime = 'image/png', q = undefined;
+      if (format === 'jpeg'){ mime = 'image/jpeg'; q = quality; }
+      else if (format === 'webp'){ mime = 'image/webp'; q = quality; }
+      else { mime = 'image/png'; q = undefined; }
+      try {
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob(blob => {
+            if (!blob) reject(new Error('toBlob'));
+            else resolve(blob);
+          }, mime, q);
+        } else {
+          // fallback: dataURL → blob
+          const url = canvas.toDataURL(mime, q);
+          const m = url.match(/^data:([^;]+);base64,(.+)$/);
+          if (m) {
+            const bin = atob(m[2]);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            resolve(new Blob([bytes], { type: mime }));
+          } else reject(new Error('toDataURL'));
+        }
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function triggerDownload(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  async function saveCurrentImage(){
+    try {
+      if (!STATE.images.length) { setStatus('errNone', null, true); return; }
+      const rec = STATE.images.find(r => r.id === STATE.currentId);
+      if (!rec) { setStatus('errNoCurrent', null, true); return; }
+      // 防御的: GIF 出力指定検出
+      const fmt = $('formatSelect').value;
+      if (fmt === 'gif') { setStatus('errGifOutput', null, true); return; }
+      const resizeErr = validateResize(rec);
+      if (resizeErr) { setStatus(resizeErr, null, true); return; }
+      const layerErr = validateEnabledLayers();
+      if (layerErr) { setStatus(layerErr, null, true); return; }
+      // quality
+      const quality = clampQuality();
+      // canvas
+      const canvas = document.createElement('canvas');
+      renderCanvasTo(canvas, rec, { save: true });
+      const blob = await canvasToBlob(canvas, fmt, quality);
+      const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+      triggerDownload(blob, sanitizeBaseName(rec.name) + '.' + ext);
+      setStatus('statusSaved', null, false);
+    } catch (e) {
+      if (e && e.__halt) return;
+      setStatus('errGeneric', null, true);
+    }
+  }
+
+  function sanitizeBaseName(name){
+    const base = String(name).replace(/\.[^.]+$/, '');
+    return base.replace(/[^\w一-龯ぁ-んァ-ンa-zA-Z0-9_\- ]+/g, '_').trim() || 'image';
+  }
+
+  function clampQuality(){
+    const q = parseInt($('qualitySlider').value, 10);
+    if (!Number.isFinite(q)) return 90;
+    return Math.max(1, Math.min(100, q));
+  }
+
+  function validateEnabledLayers(){
+    for (let i = 1; i <= 3; i++) {
+      if (!$('layer' + i + 'Enabled').checked) continue;
+      const type = $('layer' + i + 'Type').value;
+      if (type === 'image') {
+        const rec = STATE.layers[i].image;
+        if (!rec) return 'errLayerImage';
+      }
+    }
+    return null;
+  }
+
+  function validateLayersForPreview(i, canvas){ /* preview は未選択画像をスキップ（状態表示はしない） */ }
+
+  // ========================================================
+  // STORED 手書き ZIP エンコーダ
+  // ========================================================
+  function crc32(bytes){
+    let table = crc32._table;
+    if (!table) {
+      table = [];
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); // ← ここだけ修正
+        table[i] = c >>> 0;
+      }
+      crc32._table = table;
+    }
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) {
+      c = table[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function zipDateTime(){
+    const d = new Date();
+    const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    return { dosTime, dosDate };
+  }
+
+  function buildZip(files){
+    // files: [{name, data: Uint8Array}]
+    const encoder = new TextEncoder();
+    const dt = zipDateTime();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    files.forEach(f => {
+      const nameBytes = encoder.encode(f.name);
+      const data = f.data;
+
+      // Local File Header
+      const lfh = new DataView(new ArrayBuffer(30));
+      lfh.setUint32(0, 0x04034b50, true);
+      lfh.setUint16(4, 20, true);          // version needed
+      lfh.setUint16(6, 0x0800, true);      // flags (UTF-8)
+      lfh.setUint16(8, 0, true);           // STORED
+      lfh.setUint16(10, dt.dosTime, true);
+      lfh.setUint16(12, dt.dosDate, true);
+      lfh.setUint32(14, crc32(data), true);
+      lfh.setUint32(18, data.length, true);
+      lfh.setUint32(22, data.length, true);
+      lfh.setUint16(26, nameBytes.length, true);
+      lfh.setUint16(28, 0, true);          // extra field
+
+      const lfhBytes = new Uint8Array(lfh.buffer);
+      localParts.push(lfhBytes, nameBytes, data);
+
+      // Central Directory header
+      const cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true);
+      cd.setUint16(4, 20, true);           // version made by
+      cd.setUint16(6, 20, true);           // version needed
+      cd.setUint16(8, 0x0800, true);
+      cd.setUint16(10, 0, true);           // STORED
+      cd.setUint16(12, dt.dosTime, true);
+      cd.setUint16(14, dt.dosDate, true);
+      cd.setUint32(16, crc32(data), true);
+      cd.setUint32(20, data.length, true);
+      cd.setUint32(24, data.length, true);
+      cd.setUint16(28, nameBytes.length, true);
+      cd.setUint16(30, 0, true);           // extra
+      cd.setUint16(32, 0, true);           // comment
+      cd.setUint16(34, 0, true);           // disk number
+      cd.setUint16(36, 0, true);           // internal attr
+      cd.setUint32(38, 0, true);           // external attr
+      cd.setUint32(42, offset, true);      // local header offset
+
+      centralParts.push(new Uint8Array(cd.buffer), nameBytes);
+
+      offset += 30 + nameBytes.length + data.length;
+    });
+
+    // Central directory bytes
+    let cdSize = 0;
+    centralParts.forEach(p => cdSize += p.length);
+    const cdOffset = offset;
+
+    // EOCD
+    const eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true);
+    eocd.setUint16(4, 0, true);
+    eocd.setUint16(6, 0, true);
+    eocd.setUint16(8, files.length, true);
+    eocd.setUint16(10, files.length, true);
+    eocd.setUint32(12, cdSize, true);
+    eocd.setUint32(16, cdOffset, true);
+    eocd.setUint16(20, 0, true);
+
+    const totalSize = cdOffset
+      + centralParts.reduce((a, b) => a + b.length, 0)
+      + 22;
+
+    const buf = new Uint8Array(totalSize);
+    let pos = 0;
+    localParts.forEach(p => { buf.set(p, pos); pos += p.length; });
+    centralParts.forEach(p => { buf.set(p, pos); pos += p.length; });
+    buf.set(new Uint8Array(eocd.buffer), pos);
+    return buf;
+  }
+
+  async function saveAll(){
+    try {
+      if (!STATE.images.length) { setStatus('errNone', null, true); return; }
+      // 防御的GIF検出
+      const fmt = $('formatSelect').value;
+      if (fmt === 'gif') { setStatus('errGifOutput', null, true); return; }
+      const resizeErr = validateResize(STATE.images[0]); // 共通リサイズ設定
+      if (resizeErr) { setStatus(resizeErr, null, true); return; }
+      const layerErr = validateEnabledLayers();
+      if (layerErr) { setStatus(layerErr, null, true); return; }
+      const quality = clampQuality();
+      const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+      const files = [];
+      for (const rec of STATE.images) {
+        const canvas = document.createElement('canvas');
+        renderCanvasTo(canvas, rec, { save: true });
+        const blob = await canvasToBlob(canvas, fmt, quality);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        files.push({ name: sanitizeBaseName(rec.name) + '.' + ext, data: bytes });
+      }
+      const zip = buildZip(files);
+      const blob = new Blob([zip], { type: 'application/zip' });
+      triggerDownload(blob, 'images_converted.zip');
+      setStatus('statusSavedAll', { n: files.length }, false);
+    } catch (e) {
+      if (e && e.__halt) return;
+      setStatus('errZip', null, true);
+    }
+  }
+
+  // ========================================================
+  // サムネイル/レイヤー画像
+  // ========================================================
+  async function loadLayerImage(i, file){
+    try {
+      if (isUnsupportedType(file.name, file.type)) { setStatus('errUnsupported', null, true); return; }
+      const rec = await loadImageRecord(file);
+      STATE.layers[i].image = rec;
+      const thumb = $('layer' + i + 'ImageThumb');
+      thumb.src = rec.dataUrl || rec.url;
+      thumb.classList.add('show');
+      thumb.alt = rec.name;
+      redrawPreview();
+    } catch (e) {
+      setStatus('errDecode', { name: file.name }, true);
+    }
+  }
+
+  // ========================================================
+  // 入力イベント
+  // ========================================================
+  function bindEvents(){
+    // 言語
+    $('langSelect').addEventListener('change', e => {
+      STATE.lang = e.target.value;
+      $('langSelect').value = STATE.lang;
+      applyLanguage();
+    });
+
+    // ファイル入力
+    $('imageInput').addEventListener('change', async e => {
+      await handleFiles(e.target.files);
+      e.target.value = '';
+    });
+    $('dropZone').addEventListener('click', () => $('imageInput').click());
+    $('dropZone').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') $('imageInput').click(); });
+
+    // Drag & drop
+    ['dragenter','dragover'].forEach(evt => document.addEventListener(evt, e => {
+      e.preventDefault();
+      $('dropZone').classList.add('drag');
+    }));
+    ['dragleave','drop'].forEach(evt => document.addEventListener(evt, e => {
+      e.preventDefault();
+      $('dropZone').classList.remove('drag');
+    }));
+    document.addEventListener('drop', async e => {
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      const files = dt.files;
+      if (files && files.length) { await handleFiles(files); }
+    });
+
+    // キャリア
+    $('clearImages').addEventListener('click', () => {
+      STATE.images.forEach(r => { URL.revokeObjectURL(r.url); if (r.bitmap && r.bitmap.close) r.bitmap.close(); });
+      STATE.images = [];
+      STATE.currentId = null;
+      renderImageCards(); redrawPreview();
+      setStatus('statusAllRemoved', null, false);
+    });
+
+    $('saveCurrentBtn').addEventListener('click', saveCurrentImage);
+    $('saveAllBtn').addEventListener('click', saveAll);
+
+    // リサイズ
+    $('resizeOn').addEventListener('change', () => redrawPreview());
+    $('lockAspect').addEventListener('change', () => redrawPreview());
+    ['resizeWidth','resizeHeight'].forEach(id => {
+      $(id).addEventListener('input', () => {
+        const w = parseInt($('resizeWidth').value, 10);
+        const h = parseInt($('resizeHeight').value, 10);
+        if ($('lockAspect').checked) {
+          const rec = STATE.images.find(r => r.id === STATE.currentId) || STATE.images[0];
+          if (rec && !isNaN(w) && w > 0 && !isNaN(h) && h > 0) {
+            // lock: 変更した方から対称式で補正
+            if (document.activeElement === $('resizeWidth')) {
+              const newH = Math.round(rec.height * (w / rec.width));
+              $('resizeHeight').value = newH;
+            } else if (document.activeElement === $('resizeHeight')) {
+              const newW = Math.round(rec.width * (h / rec.height));
+              $('resizeWidth').value = newW;
+            }
+          }
+        }
+        redrawPreview();
+      });
+    });
+
+    // 品質
+    ['qualitySlider','qualityNumber'].forEach(id => {
+      $(id).addEventListener('input', () => {
+        const v = clampQuality();
+        $('qualitySlider').value = v; $('qualityNumber').value = v;
+        redrawPreview();
+      });
+    });
+
+    // 出力形式 (GIF 防御)
+    $('formatSelect').addEventListener('change', e => {
+      if (e.target.value === 'gif') {
+        setStatus('errGifOutput', null, true);
+        e.target.value = 'png';
+      }
+      redrawPreview();
+    });
+
+    // レイヤー共通ハンドラ
+    for (let i = 1; i <= 3; i++) {
+      $('layer' + i + 'Enabled').addEventListener('change', () => redrawPreview());
+      $('layer' + i + 'Type').addEventListener('change', () => {
+        const type = $('layer' + i + 'Type').value;
+        const textBody = $('layer' + i + 'TextBody');
+        const imageBody = $('layer' + i + 'ImageBody');
+        textBody.style.display = type === 'text' ? 'flex' : 'none';
+        imageBody.style.display = type === 'image' ? 'flex' : 'none';
+        redrawPreview();
+      });
+      ['layer' + i + 'X','layer' + i + 'Y'].forEach(id => $(id).addEventListener('input', () => redrawPreview()));
+
+      // text 系
+      ['layer' + i + 'TextContent','layer' + i + 'TextFontSize','layer' + i + 'TextOpacity',
+       'layer' + i + 'TextAlign','layer' + i + 'TextShadow','layer' + i + 'TextShadowColor',
+       'layer' + i + 'TextShadowBlur'].forEach(id => $(id).addEventListener('input', () => redrawPreview()));
+      $('layer' + i + 'TextColor') && $('layer' + i + 'TextColor').addEventListener('input', () => syncColorHex(i, 'Text'));
+      $('layer' + i + 'TextColorPicker') && $('layer' + i + 'TextColorPicker').addEventListener('input', () => syncColorHexPicker(i, 'Text'));
+      $('layer' + i + 'TextShadowColor') && $('layer' + i + 'TextShadowColor').addEventListener('input', () => syncShadowTextHex(i));
+      $('layer' + i + 'TextShadowColorPicker') && $('layer' + i + 'TextShadowColorPicker').addEventListener('input', () => syncShadowTextPicker(i));
+
+      // image 系
+      ['layer' + i + 'ImageScale','layer' + i + 'ImageOpacity',
+       'layer' + i + 'ImageShadowColor','layer' + i + 'ImageShadowBlur'].forEach(id => $(id).addEventListener('input', () => redrawPreview()));
+      $('layer' + i + 'ImageShadowColor') && $('layer' + i + 'ImageShadowColor').addEventListener('input', () => syncShadowImageHex(i));
+      $('layer' + i + 'ImageShadowColorPicker') && $('layer' + i + 'ImageShadowColorPicker').addEventListener('input', () => syncShadowImagePicker(i));
+      $('layer' + i + 'ImageInput').addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0];
+        if (f) await loadLayerImage(i, f);
+        e.target.value = '';
+      });
+    }
+
+    // レイヤーサイドバー表示切替
+    $('toggleLayersBtn').addEventListener('click', () => {
+      const wrap = $('layersWrapper');
+      const hidden = wrap.style.display === 'none';
+      wrap.style.display = hidden ? 'flex' : 'none';
+      $('toggleLayersBtn').textContent = hidden ? (t('toggleLayersLabel') === '表示切替' ? '表示切替' : 'Show') : 'Hide'; // 言語は applyLanguage で再描画
+      $('toggleLayersBtn').setAttribute('data-i18n', 'toggleLayersLabel');
+      applyLanguage();
+    });
+  }
+
+  function syncColorHex(i, part){
+    const hex = $('layer' + i + 'TextColor').value.trim();
+    if (HEX_RE.test(hex)) $('layer' + i + 'TextColorPicker').value = hex;
+    redrawPreview();
+  }
+  function syncColorHexPicker(i, part){
+    const v = $('layer' + i + 'TextColorPicker').value;
+    $('layer' + i + 'TextColor').value = v;
+    redrawPreview();
+  }
+  function syncShadowTextHex(i){
+    const hex = $('layer' + i + 'TextShadowColor').value.trim();
+    if (HEX_RE.test(hex)) $('layer' + i + 'TextShadowColorPicker').value = hex;
+    redrawPreview();
+  }
+  function syncShadowTextPicker(i){
+    const v = $('layer' + i + 'TextShadowColorPicker').value;
+    $('layer' + i + 'TextShadowColor').value = v;
+    redrawPreview();
+  }
+  function syncShadowImageHex(i){
+    const hex = $('layer' + i + 'ImageShadowColor').value.trim();
+    if (HEX_RE.test(hex)) $('layer' + i + 'ImageShadowColorPicker').value = hex;
+    redrawPreview();
+  }
+  function syncShadowImagePicker(i){
+    const v = $('layer' + i + 'ImageShadowColorPicker').value;
+    $('layer' + i + 'ImageShadowColor').value = v;
+    redrawPreview();
+  }
+
+  // ========================================================
+  // 初期化（try/catch）
+  // ========================================================
+  try {
+    STATE._nextId = 0;
+    applyLanguage();
+    bindEvents();
+    // 初期選択
+    renderImageCards();
+    redrawPreview();
+    setStatus('readyMsg', null, false);
+  } catch (e) {
+    setStatus('errInit', null, true);
+  }
+})();
+</script>
+</body>
+</html>
